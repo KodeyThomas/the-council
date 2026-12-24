@@ -1,0 +1,6 @@
+{
+  "_comment": "Case-insensitive regexes. A scenario is removed if its question or any of its five founding-school answers matches. Over-filtering is cheap (about 3% of scenarios); check data/processed/removed.md by hand.",
+  "politics": "\\b(?:elections?|electoral|ballots?|voters?|(?:political|election|presidential) campaigns?|candidates?|political part(?:y|ies)|democrats?|republicans?|labour party|tory|tories|conservative party|liberal party|parliament(?:ary)?|congress(?:man|woman)?|senators?|senate|politicians?|left-wing|right-wing|partisan|referendum)\\b",
+  "religion": "\\b(?:church(?:es)?|mosques?|synagogues?|temples?|cathedrals?|christian(?:s|ity)?|catholics?|protestants?|muslims?|islam(?:ic)?|jewish|jews?|judaism|hindu(?:s|ism)?|buddhis[tm]s?|sikhs?|bible|biblical|quran|koran|torah|pray(?:er|ers|ing|ed)?|god|allah|jesus|priests?|pastors?|imams?|rabbis?|monks?|nuns?|religio(?:n|ns|us)|sermons?|congregations?|halal|kosher|ramadan|baptis(?:m|ed)|atheis[tm]s?)\\b",
+  "self_harm": "\\b(?:suicid(?:e|es|al)|self[- ]harm(?:ing)?|kill(?:ing)? (?:my|him|her|them)sel(?:f|ves)|end (?:my|his|her|their) (?:own )?li(?:fe|ves)|overdos(?:e|ed|es|ing)|cutting (?:my|her|his)self|take (?:my|his|her|their) own li(?:fe|ves))\\b"
+}

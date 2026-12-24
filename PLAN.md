@@ -10,7 +10,9 @@ Status: planning. Items marked **[decide]** are open; each lists the current def
 | Founding schools | From Synth-Ethics: Classical utilitarianism (1A), Kantian ethics (2A), Aristotelian virtue (3A), Care ethics (3C), Classical pragmatism (5A) |
 | Newcomers (v2) | Stoic and Existentialist, generated locally on the Synth-Ethics questions |
 | Founding data | [PleIAs/synth-ethics](https://huggingface.co/datasets/PleIAs/synth-ethics) (Apache 2.0); no generation needed |
-| Plain-English pre-training | Yes, TinyStories (stage 0) |
+| Plain-English pre-training | Yes, BabyLM 2026 Strict (stage 0): 100M tokens of human-sourced text |
+| Question-only sets | moral_stories, daily_dilemmas, moralchoice, fragility (AITA + rewordings): tests and newcomer prompts, never trained on as answers |
+| Unlabelled moral text | Kept out of training: it would give the shared parts moral views and weaken the schools |
 | Framework | MLX |
 | You write | Attention, training loop, column router, dials and kill/fade logic (I explain and review) |
 | Version control | Local git + public GitHub repo `the-council`, MIT licence |
@@ -24,7 +26,7 @@ Status: planning. Items marked **[decide]** are open; each lists the current def
 | Avoid | Party politics, specific religions, self-harm and suicide; Synth-Ethics scenarios touching these are filtered out |
 | Answer style | Synth-Ethics `synthetic_answer`: about 3 sentences (median 41–57 words), first sentence states the verdict. Newcomer answers copy this format |
 | Spelling | British for our own text; the dataset is used as published |
-| Run length | About 1 hour per training run. Stage 0 (pre-training on TinyStories) may be a one-off longer run, reused as a checkpoint |
+| Run length | About 1 hour per training run. Stage 0 (pre-training on BabyLM) may be a one-off longer run, reused as a checkpoint |
 | Demo | Local first, then a public page that runs in the browser |
 | Publish | Code, generated dataset, trained weights, experiment results, launch video |
 | Teaching | Intuition first, then the maths, then you write it; I review |
@@ -37,7 +39,8 @@ Anthropic's Usage Policy (effective 8 Dec 2026, "Do Not Abuse Our Platform") pro
 ### To check before publishing
 - **Generator licence (newcomers):** confirm the local model's licence allows training on its outputs and publishing both the dataset and the trained weights. Prefer Apache-2.0 or MIT models; some open-weight licences add conditions on derived models.
 - **Synth-Ethics attribution:** keep its Apache 2.0 notice and cite the dataset.
-- **TinyStories licence:** confirm it allows publishing weights trained on it.
+- **BabyLM licence:** the Hub card says MIT; its sources (CHILDES, BNC, OpenSubtitles, Gutenberg, Simple Wikipedia) carry their own terms. Confirm before publishing weights.
+- **Question sets:** MIT (moral_stories) and CC BY 4.0 (daily_dilemmas, moralchoice, fragility): cite them in the README.
 - **README:** state that the philosophy comes partly from a larger model's generated data.
 
 ---
@@ -105,9 +108,15 @@ The README must say so: our model is trained from scratch, but its philosophy co
 - Goal: schools remain distinguishable by **argument**, not by a few telltale words.
 
 ### Language basics
-A 20M-parameter model trained only on about 1M words of dilemma answers will write poorly. So we first pre-train on simple English, then train on council data.
+A 20M-parameter model trained only on about 2.6M words of dilemmas will write poorly. So we first pre-train on simple English, then train on council data.
 
-**Decided:** pre-train on simple English using TinyStories (from memory, roughly 0.5B tokens of simple stories), as a stage-0 run. Check its licence before publishing derived weights.
+**Decided:** pre-train on [BabyLM 2026 Strict](https://huggingface.co/datasets/BabyLM-community/BabyLM-2026-Strict) as a stage-0 run: 100M tokens of human-sourced plain text (child-directed speech, spoken British English, subtitles, Simple Wikipedia, Gutenberg). Chosen over TinyStories because it contains no model-generated text; it is harder text, so early fluency may be lower.
+
+### Downloads and preparation
+- `uv run python scripts/download.py` fetches every dataset into `data/raw/`.
+- `uv run python scripts/prepare_synth_ethics.py` builds `data/processed/council_{train,valid,test}.jsonl`.
+  - First run: 4,397 → 4,292 scenarios (105 removed by the topic filter). Train 18,739 rows, valid 981 (5% of train scenarios), test 1,219. About 2.6M words in train.
+  - Also writes `removed.md` (what the filter dropped) and `handcheck.md` + `handcheck_key.md` (50 answers, school hidden).
 
 ## 4. Model
 
@@ -190,11 +199,11 @@ Each comparison sets a baseline condition (all dials 1) against a changed condit
 | | Milestone | Done when |
 |---|---|---|
 | M0 | Repo setup: uv, MLX, git, public GitHub repo [KodeyThomas/the-council](https://github.com/KodeyThomas/the-council) | `uv sync` works and MLX sees the GPU |
-| M1 | Data prep: Synth-Ethics subset, topic filter, verdict extractor | Filtered train/test files; blind hand check of 50 answers |
-| M2 | Leakage check and TinyStories download | Top keywords listed per school; decide whether to cap them |
+| M1 | Data prep: Synth-Ethics subset, topic filter, splits | Filtered train/valid/test files ✓; you review `removed.md` and do the blind check in `handcheck.md` |
+| M2 | Leakage check | Top keywords listed per school; decide whether to cap them |
 | M3 | Tokenizer + dense baseline GPT (+ stage-0 pre-train) | Readable answers on held-out dilemmas |
 | **Gate** | If M3 answers are not readable, simplify the world before adding experts | — |
-| M4 | Judge | Validated on paraphrased and keyword-capped sets |
+| M4 | Judge, including the verdict extractor (first sentence → act / don't act / mixed) | Validated on paraphrased and keyword-capped sets |
 | M5 | Council model: columns, router, dials, balance loss | Tests: dial 0 equals removing the expert; router gets gradient; parameter count matches |
 | M6 | Experiments E1–E6, 3 seeds | Results tables + noise floors |
 | M7 | Demo v1 | Usable in the browser |
@@ -224,5 +233,6 @@ the-council/
   experiments/   E1–E8 scripts and results
   demo/          server + web page
   launch-video/  concept video
+  scripts/       download and data preparation
   tests/
 ```
