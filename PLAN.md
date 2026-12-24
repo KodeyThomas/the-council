@@ -13,7 +13,7 @@ Status: planning. Items marked **[decide]** are open; each lists the current def
 | Plain-English pre-training | Yes, BabyLM 2026 Strict (stage 0): 100M tokens of human-sourced text |
 | Question-only sets | moral_stories, daily_dilemmas, moralchoice, fragility (AITA + rewordings): tests and newcomer prompts, never trained on as answers |
 | Unlabelled moral text | Kept out of training: it would give the shared parts moral views and weaken the schools |
-| Framework | MLX |
+| Framework | Hybrid: train in Python MLX; inference engine and demo in Rust (Burn or Candle), compiled to WASM/WebGPU for the browser |
 | You write | Attention, training loop, column router, dials and kill/fade logic (I explain and review) |
 | Version control | Local git + public GitHub repo `the-council`, MIT licence |
 
@@ -185,14 +185,18 @@ Each comparison sets a baseline condition (all dials 1) against a changed condit
 
 ## 7. Demo
 
-- **v1:** a local web page backed by a small Python server that runs the model.
+- **Engine:** a Rust inference crate (`engine/`) that loads the trained weights (safetensors) and runs the forward pass with dials.
+  - **Parity test:** on fixed prompts and dial settings, Rust logits must match MLX within a small tolerance before the demo uses it.
+  - Burn vs Candle is decided at M7. Both compile to WASM; Burn also has a WebGPU backend.
+  - Why not train in Rust: a 2026 report ([arXiv:2609.25008](https://arxiv.org/abs/2609.25008)) found silent gradient bugs in both Candle and Burn as training backends.
+- **v1:** a local web page backed by the Rust engine.
   - one slider per school, expanding to columns and layers
   - a question box; answers stream with each word coloured by the column that shaped it
   - a change-category tag
   - a worldview map placing each answer by its judge scores per school
   - the drift from resampling with nothing changed is shown
 - **v2:** a timeline for E7, and a "newcomer arrives" view for E8.
-- **Later:** export the model to the browser (about 135 MB at fp16) for a shareable static page.
+- **Later:** the same Rust engine compiled to WASM/WebGPU for a shareable static page (weights about 135 MB at fp16).
 
 ## 8. Milestones
 
@@ -204,9 +208,9 @@ Each comparison sets a baseline condition (all dials 1) against a changed condit
 | M3 | Tokenizer + dense baseline GPT (+ stage-0 pre-train) | Readable answers on held-out dilemmas |
 | **Gate** | If M3 answers are not readable, simplify the world before adding experts | — |
 | M4 | Judge, including the verdict extractor (first sentence → act / don't act / mixed) | Validated on paraphrased and keyword-capped sets |
-| M5 | Council model: columns, router, dials, balance loss | Tests: dial 0 equals removing the expert; router gets gradient; parameter count matches |
+| M5 | Council model: columns, router, dials, balance loss | Tests: dial 0 equals removing the expert; every trainable parameter gets a finite, nonzero gradient (router included); parameter count matches |
 | M6 | Experiments E1–E6, 3 seeds | Results tables + noise floors |
-| M7 | Demo v1 | Usable in the browser |
+| M7 | Rust engine + demo v1 | Parity test passes; usable in the browser |
 | M8 | E7, E8, demo v2 | — |
 
 We build it together. You write the core pieces (attention, the training loop, routing, dials), and I explain and review.
@@ -231,7 +235,8 @@ the-council/
   council/       model, router, training, sampling
   judge/         classifier + validation
   experiments/   E1–E8 scripts and results
-  demo/          server + web page
+  engine/        Rust inference crate (weights loader, forward pass, dials; WASM target)
+  demo/          web page
   launch-video/  concept video
   scripts/       download and data preparation
   tests/
