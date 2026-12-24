@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Data and artefacts (downloaded or generated; recreated by scripts)
+data/raw/
+data/processed/
+checkpoints/
+runs/
+*.safetensors
+*.npz
+
+# Video renders and their environment
+launch-video/.venv/
+launch-video/frames/
+launch-video/*.mp4
+
+# macOS
+.DS_Store

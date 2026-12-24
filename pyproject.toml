@@ -1,0 +1,17 @@
+[project]
+name = "the-council"
+version = "0.1.0"
+description = "A small mixture-of-experts language model whose experts form philosophical schools you can fade, kill and blend."
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "mlx>=0.33.0",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pyarrow>=27.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
