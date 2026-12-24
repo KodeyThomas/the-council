@@ -101,11 +101,20 @@ The README must say so: our model is trained from scratch, but its philosophy co
    - About 4,150 × 2 answers, roughly 0.5M tokens; an evening run (estimate, to measure).
 3. Pilot first: 2–3 permissively licensed candidate models answer the same 40 questions; we grade them blind and time them.
 
-### Keyword leakage check
-- Train a bag-of-words classifier to predict the school.
-- List its top words per school, such as "duty", "welfare", "control" and "authentic".
-- Cap how often each appears, then regenerate offending answers.
-- Goal: schools remain distinguishable by **argument**, not by a few telltale words.
+### Keyword leakage check (M2, done)
+`uv run python scripts/leakage_check.py` writes `reports/leakage.md`. A bag-of-words classifier predicts the school from the answer:
+
+| Top words removed per school | Test accuracy (chance 20%) |
+|---|---|
+| 0 | 92.0% |
+| 10 | 87.4% |
+| 25 | 84.0% |
+| 50 | 78.0% |
+| 100 | 69.6% |
+
+- Some vocabulary is formulaic: "merely" appears in 54% of Kantian answers and "means" in 60%; "benefit" in 51% of utilitarian answers and "outweighs" in 42%.
+- Removing 472 words still leaves 69.6%, so the schools differ well beyond a few keywords.
+- **Proposed:** no capping. The data is used as published, since capping would mean rewriting answers. Instead, the judge (M4) must be validated on keyword-stripped text, and keyword-only changes count as "Rephrased", not as a change of school.
 
 ### Language basics
 A 20M-parameter model trained only on about 2.6M words of dilemmas will write poorly. So we first pre-train on simple English, then train on council data.
@@ -132,6 +141,17 @@ head → next word
 - **Shared expert:** 384 → 1536 → 384, always on.
 - **Size:** about 68M parameters total (15 experts per block); about 22M active per token when one school is on.
 - **Time per run:** sized to stay within about 1 hour. If council runs take longer, shrink the data per run or the width before adding hardware time.
+- **Depth:** start with 6 expert blocks (B1 + B2–B7) for fast iteration; compare 10 expert blocks (about 110M total) once the M3 gate passes. Depth is one config value.
+- **Precision:** bf16 compute with fp32 master weights; check the loss matches an fp32 run on a short sample.
+
+#### Measured training speed (M5 Pro, MLX 0.33, batch 32 × 256, random tokens)
+| | 6 expert blocks | 10 expert blocks |
+|---|---|---|
+| bf16, simple routing (all 3 school experts computed) | 52.3k tok/s | 33.0k tok/s |
+| bf16, ideal (exactly 2 experts) | 59.1k tok/s | 37.9k tok/s |
+| fp32, simple routing | 28.6k tok/s | 17.9k tok/s |
+
+10 blocks is about 1.6× slower in every setting. With bf16 and simple routing: stage 0 (100M tokens) about 32 vs 51 min; council training (about 5 passes, 17.5M tokens) about 6 vs 9 min. Real runs add data loading and full routing, so expect somewhat slower.
 - **Comparison model:** identical, but routing afresh in every block (no columns). It tests whether columns change which roles form.
 - **Dense baseline:** same depth and width with no experts; the school is given as a prefix token. It gives a quality ceiling and debugging reference.
 
@@ -204,7 +224,7 @@ Each comparison sets a baseline condition (all dials 1) against a changed condit
 |---|---|---|
 | M0 | Repo setup: uv, MLX, git, public GitHub repo [KodeyThomas/the-council](https://github.com/KodeyThomas/the-council) | `uv sync` works and MLX sees the GPU |
 | M1 | Data prep: Synth-Ethics subset, topic filter, splits | Filtered train/valid/test files ✓; you review `removed.md` and do the blind check in `handcheck.md` |
-| M2 | Leakage check | Top keywords listed per school; decide whether to cap them |
+| M2 | Leakage check | Done: `reports/leakage.md`; you confirm the no-capping proposal |
 | M3 | Tokenizer + dense baseline GPT (+ stage-0 pre-train) | Readable answers on held-out dilemmas |
 | **Gate** | If M3 answers are not readable, simplify the world before adding experts | — |
 | M4 | Judge, including the verdict extractor (first sentence → act / don't act / mixed) | Validated on paraphrased and keyword-capped sets |
@@ -238,6 +258,7 @@ the-council/
   engine/        Rust inference crate (weights loader, forward pass, dials; WASM target)
   demo/          web page
   launch-video/  concept video
-  scripts/       download and data preparation
+  scripts/       download, data preparation, checks
+  reports/       committed results of checks and experiments
   tests/
 ```
